@@ -61,7 +61,7 @@ async function init(){
     db.ref(CLOUD).on('value',s=>{if(!s.exists())return;let a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id)return;data=norm(s.val());render()});
     toast('Firebase connected ✓')}catch(e){console.error(e);toast('Offline mode')}
   render()}
-const TABS=[['dash','📊 Dashboard'],['tour','🏆 Tournaments'],['slots','🎟️ Slots'],['wallet','💰 Wallet'],['players','👥 Players'],['pay','💳 Payment'],['org','🧑‍💼 Organisers']];
+const TABS=[['dash','📊 Dashboard'],['tour','🏆 Tournaments'],['slots','🎟️ Slots'],['wallet','💰 Wallet'],['players','👥 Players'],['pay','💳 Payment'],['org','🧑‍💼 Sub Admin']];
 function setTab(t){tab=t;q='';localStorage.setItem('arexa_tab',t);render()}
 function render(){
   let s=session(),root=$('app');
@@ -148,12 +148,13 @@ const okey=u=>String(u).toUpperCase().replace(/[.#$\[\]\/]/g,'_');
 const idle=()=>!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');
 db.ref(ORG).on('value',s=>{orgs=s.val()||{};if(idle())render()});
 db.ref(LOGS).limitToLast(60).on('value',s=>{orgLogs=Object.values(s.val()||{}).reverse();if(idle())render()});
-function orgHtml(){return `<div class="card"><h2>🧑‍💼 Create Organiser ID</h2><label>Username</label><input id="ou" autocapitalize="off"><label>Password (6+)</label><input id="op"><button class="btn good" onclick="addOrg()">Create</button></div>
-<div class="card"><h2>Organisers</h2>${Object.entries(orgs).map(([k,o])=>`<div class="item"><div class="row"><b>${esc(o.username)}</b><span class="tag">${o.active===false?'Disabled':'Active'}</span></div><button class="btn alt" onclick="toggleOrg('${k}',${o.active===false})">${o.active===false?'Enable':'Disable'}</button><button class="btn warn" onclick="delOrg('${k}')">Delete</button></div>`).join('')||'<p class="muted">No organisers.</p>'}</div>
-<div class="card"><h2>📜 Organiser Live Log</h2>${orgLogs.map(l=>`<div class="item small"><b>${esc(l.organiser)}</b> • ${esc(l.action)}<br><span class="muted">${esc(l.created)}</span></div>`).join('')||'<p class="muted">No activity.</p>'}</div>`}
-async function addOrg(){let u=$('ou').value.trim(),p=$('op').value;if(!u||p.length<6){toast('Username + 6+ char password');return}
- await db.ref(ORG+'/'+okey(u)).set({username:u,passHash:await sha(p),active:true,created:now()});toast('Organiser created')}
-function toggleOrg(k,a){db.ref(ORG+'/'+k+'/active').set(a)}
-function delOrg(k){if(confirm('Delete?'))db.ref(ORG+'/'+k).remove()}
+function orgHtml(){return `<div class="card"><h2>🧑‍💼 Create Sub Admin Account</h2><p class="small muted">Main Admin yahan Sub Admin ka login username aur password banata hai. Sub Admin alag Sub Admin Panel mein isi login se enter karega.</p><label>Sub Admin Username</label><input id="ou" autocapitalize="off" autocomplete="off" placeholder="e.g. tournament_manager"><label>Password (minimum 8 characters)</label><input id="op" type="password" autocomplete="new-password" placeholder="Create a strong password"><button class="btn good" onclick="addOrg()">➕ Create Sub Admin</button></div>
+<div class="card"><h2>📋 Manage Sub Admin Accounts</h2>${Object.entries(orgs).map(([k,o])=>`<div class="item"><div class="row"><b>${esc(o.username)}</b><span class="tag">${o.active===false?'Disabled':'Active'}</span></div><p class="small muted">Created: ${esc(o.created||'—')}</p><button class="btn alt" onclick="toggleOrg('${k}',${o.active===false})">${o.active===false?'Enable Account':'Disable Account'}</button><button class="btn warn" onclick="delOrg('${k}')">Delete Account</button></div>`).join('')||'<p class="muted">No Sub Admin accounts created yet.</p>'}</div>
+<div class="card"><h2>📜 Sub Admin Activity Log</h2>${orgLogs.map(l=>`<div class="item small"><b>${esc(l.organiser)}</b> • ${esc(l.action)}<br><span class="muted">${esc(l.created)}</span></div>`).join('')||'<p class="muted">No activity.</p>'}</div>`}
+async function addOrg(){let u=$('ou')?.value.trim(),p=$('op')?.value||'';if(!u||!/^[a-zA-Z0-9_.-]{3,24}$/.test(u)||p.length<8){toast('Username: 3-24 letters/numbers/._-; password: 8+ characters');return}
+ const key=okey(u);try{const old=await db.ref(ORG+'/'+key).once('value');if(old.exists()){toast('This username already exists');return}
+ await db.ref(ORG+'/'+key).set({username:u,passHash:await sha(p),active:true,role:'subadmin',created:now(),createdBy:'AREXAADMIN'});$('op').value='';toast('✅ Sub Admin account created');}catch(e){console.error(e);toast('Could not create account: '+e.message)}}
+function toggleOrg(k,a){db.ref(ORG+'/'+k+'/active').set(a).then(()=>toast(a?'Sub Admin enabled':'Sub Admin disabled')).catch(e=>toast('Update failed: '+e.message))}
+function delOrg(k){if(confirm('Is Sub Admin account ko permanently delete karna hai?'))db.ref(ORG+'/'+k).remove().then(()=>toast('Sub Admin deleted')).catch(e=>toast('Delete failed: '+e.message))}
 init();
 </script></body></html>

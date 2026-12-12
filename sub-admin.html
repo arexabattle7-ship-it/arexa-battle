@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AREXA BATTLE — Sub Admin</title><style>
+*{box-sizing:border-box}body{margin:0;background:#080b12;color:#f5f7fb;font:15px Arial;padding:20px}
+main{max-width:760px;margin:auto}.card{background:#111827;border:1px solid #29364a;border-radius:15px;padding:18px;margin:14px 0}
+h1{color:#f5c451}input,button{padding:12px;border-radius:9px;border:1px solid #34445c;background:#080f1c;color:white;width:100%;margin:6px 0 12px}
+button{background:#6d28d9;border:0;font-weight:bold}.muted{color:#9aa8bb}
+</style></head><body><main><h1>AREXA BATTLE — SUB ADMIN</h1>
+<section id="login" class="card"><h2>Sub Admin Login</h2>
+<label>Username</label><input id="username" autocomplete="username">
+<label>Password</label><input id="password" type="password" autocomplete="current-password">
+<button id="loginBtn">Login</button><p id="msg" class="muted"></p></section>
+<section id="home" class="card" hidden><h2>Welcome, <span id="who"></span></h2>
+<p>Your Sub Admin account is active. Features must be connected to authorized server-side admin functions before use.</p>
+<p class="muted">Do not use the old localStorage-based panel for privileged changes.</p><button id="logout">Logout</button></section>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+const firebaseConfig={apiKey:"REPLACE_ME",authDomain:"arexabattle-75a47.firebaseapp.com",databaseURL:"https://arexabattle-75a47-default-rtdb.firebaseio.com",projectId:"arexabattle-75a47",appId:"REPLACE_ME"};
+const app=initializeApp(firebaseConfig),auth=getAuth(app),$=id=>document.getElementById(id);
+const emailFor=u=>`${u.toLowerCase()}@admins.arexabattle.app`;
+$("loginBtn").onclick=async()=>{
+ try{await signInWithEmailAndPassword(auth,emailFor($("username").value.trim()),$("password").value);$("msg").textContent="Checking account..."}
+ catch(e){$("msg").textContent="Login failed. Check username/password or ask Main Admin."}
+};
+onAuthStateChanged(auth,async user=>{
+ if(!user){$("login").hidden=false;$("home").hidden=true;return}
+ const t=await user.getIdTokenResult(true);
+ if(t.claims.role!=="subAdmin"){await signOut(auth);$("msg").textContent="This account is not a Sub Admin.";return}
+ $("login").hidden=true;$("home").hidden=false;$("who").textContent=t.claims.username||user.email;
+});
+$("logout").onclick=()=>signOut(auth);
+</script></main></body></html>

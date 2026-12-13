@@ -81,7 +81,7 @@ function render(){
   if(tab==='upi')h+=`<div class="card"><h2>✅ UPI Approval</h2>${data.players.filter(p=>p.upi).sort((a,b)=>(st(a)==='Pending'?0:1)-(st(b)==='Pending'?0:1)).map(p=>`<div class="item"><div class="row"><b>${esc(p.username)}</b><span class="${st(p)==='Approved'?'ok':st(p)==='Rejected'?'bad':'pend'}">${st(p)}</span></div><div class="small">${esc(p.upi)} <a href="#" onclick="navigator.clipboard.writeText('${esc(p.upi)}');toast('Copied');return false">Copy</a></div><button class="btn good" onclick="setUpi('${esc(p.username)}','Approved')">✅ Approve</button><button class="btn warn" onclick="setUpi('${esc(p.username)}','Rejected')">❌ Reject</button></div>`).join('')||'<p class="muted">Kisi player ne UPI add nahi ki.</p>'}</div>`;
   root.innerHTML=h}
 async function doLogin(){let u=$('lu').value.trim(),p=$('lp').value;if(!u||!p){toast('Fill all fields');return}
-  let o=orgs[key(u)];if(!o||o.active===false||o.passHash!==await sha(p)){toast('Wrong username/password');return}
+  let o=orgs[key(u)];if(!o||o.role==='subadmin'||o.active===false||o.passHash!==await sha(p)){toast('Wrong username/password');return}
   localStorage.setItem(SK,JSON.stringify({username:o.username}));log('Login');render();toast('Welcome '+o.username)}
 const T=(d,id)=>d.tournaments.find(x=>x.id===id),P=(d,u)=>d.players.find(x=>x.username===u);
 const now=()=>new Date().toLocaleString();

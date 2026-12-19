@@ -61,7 +61,7 @@ async function init(){
     db.ref(CLOUD).on('value',s=>{if(!s.exists())return;let a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id)return;data=norm(s.val());render()});
     toast('Firebase connected ✓')}catch(e){console.error(e);toast('Offline mode')}
   render()}
-const TABS=[['dash','📊 Dashboard'],['tour','🏆 Tournaments'],['slots','🎟️ Slots'],['wallet','💰 Wallet'],['players','👥 Players'],['pay','💳 Payment'],['org','🧑‍💼 Accounts']];
+const TABS=[['dash','📊 Dashboard'],['tour','🏆 Tournaments'],['slots','🎟️ Slots'],['wallet','💰 Wallet'],['players','👥 Players'],['pay','💳 Payment'],['org','🧑‍💼 Accounts'],['photos','📷 Game Photos']];
 function setTab(t){tab=t;q='';localStorage.setItem('arexa_tab',t);render()}
 function render(){
   let s=session(),root=$('app');
@@ -97,6 +97,7 @@ function render(){
     ${p.upi&&(p.upiStatus||'Pending')==='Pending'?`<div style="margin-top:6px"><button class="btn good sm" onclick="setUpi(this,'Approved')">✅ Approve UPI</button><button class="btn warn sm" onclick="setUpi(this,'Rejected')">❌ Reject UPI</button></div>`:p.upi?`<div style="margin-top:6px"><button class="btn alt sm" onclick="setUpi(this,'Pending')">↩ Reset UPI</button></div>`:''}
     <div class="row" style="margin-top:10px"><input type="number" min="1" placeholder="Amount" style="max-width:130px"><button class="btn good" onclick="adjustCoins(this,1)">➕ Add</button><button class="btn warn" onclick="adjustCoins(this,-1)">➖ Deduct</button><button class="btn alt" onclick="setBan(this,${!isBanned(p)})">${isBanned(p)?'✅ Unban':'🚫 Ban'}</button><button class="btn warn" style="background:#7f1d1d" onclick="deletePlayer(this)">🗑 Delete</button></div></div>`).join('')||'<p class="muted">No players.</p>'}</div></div>`}
   if(tab==='pay'){let ps=data.paymentSettings;h+=`<div class="card"><h2>💳 Payment Settings</h2><label>UPI ID</label><input id="payUpi" value="${esc(ps.upiId||'')}"><label>Payee Name</label><input id="payName" value="${esc(ps.payeeName||'')}"><label>Instructions</label><textarea id="payInst">${esc(ps.instructions||'')}</textarea><label>App Download Link (used in Share & Earn)</label><input id="payApk" value="${esc(ps.apkLink||'')}" placeholder="https://..."><label>QR Image</label><input id="payQr" type="file" accept="image/*">${ps.qrData?`<img src="${ps.qrData}" style="width:150px;background:#fff;padding:6px;border-radius:8px;margin-top:8px">`:''}<button class="btn" onclick="savePayment()">Save</button></div>`}
+  if(tab==='photos')h+=photoAdminHtml();
   if(tab==='org')h+=orgHtml();
   let pl=$('plist'),st=pl?pl.scrollTop:0;root.innerHTML=h;let pn=$('plist');if(pn)pn.scrollTop=st}
 async function doLogin(){let u=$('lu')?.value.trim(),p=$('lp')?.value;if(!u||!p){toast('Fill all fields');return}
@@ -154,6 +155,13 @@ function orgHtml(){return `<div class="card"><h2>🛡️ Create Sub Admin</h2><p
 async function createAccount(type){let isSub=type==='sub',u=$(isSub?'su':'ou')?.value.trim(),p=$(isSub?'sp':'op')?.value||'',path=isSub?SUB:ORG;if(!u||!/^[a-zA-Z0-9_.-]{3,24}$/.test(u)||p.length<8){toast('Username 3-24 letters/numbers/._- aur password 8+ characters');return}let k=okey(u);try{let old=await db.ref(path+'/'+k).once('value');if(old.exists()){toast('Username already exists');return}await db.ref(path+'/'+k).set({username:u,passHash:await sha(p),active:true,role:isSub?'subadmin':'organiser',created:now(),createdBy:'AREXAADMIN'});$(isSub?'sp':'op').value='';toast(isSub?'✅ Sub Admin created':'✅ Organiser created')}catch(e){console.error(e);toast('Create failed: '+e.message)}}
 function toggleAccount(type,k,a){let path=type==='sub'?SUB:ORG;db.ref(path+'/'+k+'/active').set(a).then(()=>toast(a?'Account enabled':'Account disabled')).catch(e=>toast('Update failed: '+e.message))}
 function deleteAccount(type,k){let path=type==='sub'?SUB:ORG;if(confirm('Is account ko permanently delete karna hai?'))db.ref(path+'/'+k).remove().then(()=>toast('Account deleted')).catch(e=>toast('Delete failed: '+e.message))}
+
+
+// Game mode artwork shared with the player app through the existing database.
+const photoModes=[['BR RANK','full'],['CS','cs'],['LONE WOLF','wolf'],['CUSTOM','custom'],['FREE MATCH','free'],['Match Banner','banner']];
+function photoAdminHtml(){let pics=data.gamePhotos||{};return `<div class="card"><h2>📷 Game Photos</h2><p class="muted small">Select a gallery image and publish it to the player app. Use the updated player file.</p></div>`+photoModes.map(([name,id])=>`<div class="card"><h3>${name}</h3>${pics[id]&&/^data:image\/(jpeg|png|webp);base64,/.test(pics[id])?`<img src="${esc(pics[id])}" style="width:100%;max-width:300px;max-height:180px;object-fit:cover;border-radius:10px">`:''}<input type="file" accept="image/*" id="photo_${id}"><button class="btn good" onclick="publishPhoto('${id}')">Upload & Publish</button><button class="btn alt" onclick="resetPhoto('${id}')">Remove custom photo</button></div>`).join('')}
+async function publishPhoto(id){if(!photoModes.some(x=>x[1]===id))return;let f=$('photo_'+id)?.files[0];if(!f){toast('Select a photo first');return}if(!f.type.startsWith('image/')){toast('Select an image');return}try{let url=await new Promise((resolve,reject)=>{let r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)});let img=await new Promise((resolve,reject)=>{let i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=url});let c=document.createElement('canvas'),scale=Math.min(1,1200/Math.max(img.width,img.height));c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));c.getContext('2d').drawImage(img,0,0,c.width,c.height);let photo=c.toDataURL('image/jpeg',0.75);await act(()=>{data.gamePhotos=Object.assign({},data.gamePhotos||{},{[id]:photo})},'Photo published');}catch(e){toast('Could not read photo')}}
+function resetPhoto(id){if(!photoModes.some(x=>x[1]===id))return;if(confirm('Remove this custom photo?'))act(()=>{data.gamePhotos=Object.assign({},data.gamePhotos||{});delete data.gamePhotos[id]},'Photo removed')}
 
 init();
 </script></body></html>
